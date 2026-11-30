@@ -49,7 +49,8 @@ jobs:
           python3 tools/check.py
 
       - name: Cache dependency builds and pinned resources
-        uses: actions/cache@v4
+        id: deps-cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             Husk/third_party/sources
@@ -65,6 +66,14 @@ jobs:
             command -v "$tool" >/dev/null || brew install "$tool"
           done
           rustup target add aarch64-apple-ios
+
+      - name: Verify Mac helper builds under the iOS environment
+        run: |
+          SDKROOT="$(xcrun --sdk iphoneos --show-sdk-path)" IPHONEOS_DEPLOYMENT_TARGET=18.0 \
+            make build/henge-agent.gz build/tl-samples.dmg
+          for binary in build/henge-agent tl/build/fnd tl/build/swifty; do
+            xcrun vtool -show-build "$binary" | grep -q 'platform MACOS'
+          done
 
       - name: Fetch Husk library sources
         working-directory: Husk
@@ -90,6 +99,17 @@ jobs:
         run: |
           zsh tools/build_ios_restore.sh
           make ios-lib
+
+      - name: Save dependencies before app compilation
+        if: steps.deps-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            Husk/third_party/sources
+            Husk/third_party/build
+            Husk/build
+            PocketVPhone/work/ci
+          key: ${{ steps.deps-cache.outputs.cache-primary-key }}
 
       - name: Build and package PocketVPhone
         run: |
