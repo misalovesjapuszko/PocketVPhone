@@ -1,106 +1,64 @@
-<p align="center">
-  <img src="docs/icon.png" width="120" height="120" alt="Henge">
-</p>
+# PocketVPhone
 
-<h1 align="center">Henge</h1>
+**Choose an IPSW → create a virtual device automatically → run it locally on an iPhone or iPad.**
 
-<p align="center">macOS on your iPhone and iPad.</p>
+That is the product goal. People should not need a prepared VM, terminal commands, a manually chosen cloudOS image, or a particular physical device model to start. The guest model comes from the firmware, independently of the host. Supporting more firmware should expand the same flow.
 
-<p align="center">
-  <a href="#install">Install</a>
-  ·
-  <a href="docs/architecture.md">How it works</a>
-  ·
-  <a href="https://itslevii.dev">Website</a>
-  ·
-  <a href="https://github.com/Leviidev/Henge/releases">Releases</a>
-</p>
+**Status — 2026-11-30:** first implementation of the IPSW entry point, based on Monolith `v0.3.0-beta.1`. Portable metadata tests pass, including reading a real iPad mini IPSW. The iOS app has **not** been built or run in this project. Universal firmware boot compatibility is not established.
 
-<p align="center">
-  <a href="https://github.com/Leviidev/Henge/releases"><img src="https://img.shields.io/github/downloads/Leviidev/Henge/total?style=flat-square&color=2E6BFF&labelColor=111111" alt="Downloads"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/Leviidev/Henge?style=flat-square&color=2E6BFF&labelColor=111111" alt="GPL-2.0-or-later"></a>
-</p>
+## The app flow
 
-> **Monolith** is a fork of Henge that also runs Apple's other devices, made the way
-> [vphone](https://github.com/Lakr233/vphone-cli) makes them on a Mac, on the iPhone and iPad.
-> Beta 0.3.0: **HomePod mini and HomeView install right on the phone, no Mac needed** (Install tab).
-> Apple Watch, Apple TV and iPhone guests made in vphone on a Mac can be moved to the phone:
-> [docs/vphone-transfer.md](docs/vphone-transfer.md). Releases: [MakrSas/Monolith](https://github.com/MakrSas/Monolith/releases).
-> Everything below about macOS is Henge's and still applies.
+1. On a new installation, open **Install → IPSW → Choose IPSW**.
+2. PocketVPhone reads `BuildManifest.plist` to identify the OS version, exact build, model, and board. Renaming a file does not change its identity. Archives covering multiple distinct supported models offer a model picker; Wi-Fi/cellular aliases share a profile.
+3. Tap **Create and Run**. The app supplies the local file to Monolith's existing on-device preparation, patching, restore, and system-installation pipeline. It selects companion cloudOS automatically using the upstream catalog. Additional downloads and an internet connection can still be required.
+4. On completion, the app opens the new guest's session. If the final installation stages fail after restore, **Retry the last steps** retains the request to run the guest when complete.
 
-Download macOS, install it on the device, and use it.
+The host still needs working JIT, sufficient memory and storage, and a sideloaded app. Those requirements cannot be removed by accepting an IPSW.
 
-- **Own emulator** — iOS gives apps no hypervisor, so Henge runs the Mac's arm64 code through its own JIT, with its own MMU and devices. It doesn't use QEMU or Virtualization.framework.
-- **Installs on the device** — Henge downloads Apple's restore image and restores it the way a Mac does. No Mac needed, and nothing is decrypted or patched.
-- **Graphics** — macOS draws through a virtual GPU, and Henge replays its commands with Metal. Safari and Electron apps like Discord draw on it.
-- **Touch** — The screen is a Magic Trackpad 2: two fingers to scroll, and the Mac's own gestures work on it — three-finger swipes for Spaces and Mission Control and more. The volume buttons are its buttons: up clicks, down right-clicks, hold to drag. Esc, Tab, Control, Option and Command sit above the keyboard.
-- **Keyboard and mouse** — On iPad, a Magic Keyboard or a Bluetooth keyboard and mouse drive the Mac directly.
-- **External display** — During a Mac session, connect a display with a video-capable USB-C cable or a USB-C/HDMI dock. The mode activates automatically: the monitor shows the Mac, while the iPhone or iPad keeps its trackpad and keyboard controls. Disconnect to return the image to the device. The existing guest resolution is preserved. On iOS 17–26 the same happens through an older iOS route, not yet tried on hardware; outside a Mac session the display mirrors the device. USB-C video is user-confirmed on an iPhone 17 Pro running iOS 27 (development build 0.1/2).
-- **Sharing** — Copy and paste between macOS and the device, and a shared folder that shows up in Files and on the Mac.
-- **Fits the screen** — On iPad, a new Mac gets a screen the shape of the iPad's, so there are no black bars.
+## Compatibility
 
-On an iPhone 17 Pro, macOS reaches the lock screen in about 15 seconds. Discord installs, opens in about 15 seconds, logs in and sends messages.
+“Universal” describes the intended user flow, not a claim that arbitrary Apple firmware already boots. IPSWs contain device-specific components; the engine needs a matching guest profile and working patches for that OS build.
 
-## Install
+- The local-file path discovers iPhone and iPad profiles from `VPhoneGuestDevice`, rather than a hardcoded iPad mini guest. These installs are explicitly **experimental**.
+- Product and board identity must both match. An unknown device is reported rather than silently treated as a different iPhone.
+- Existing accessory installers retain their upstream availability. Detecting an Apple TV or watch archive does not enable its unfinished installer.
+- Prepared guest import remains available as a development diagnostic. It is not the main user setup flow.
+- No guest/model/build combination has been boot-verified in PocketVPhone yet. Keep catalog recognition, successful preparation, successful restore, and successful boot as separate results.
 
-Sideload `Henge.ipa` from [Releases](https://github.com/Leviidev/Henge/releases) with SideStore or AltStore, or install `Henge.tipa` with TrollStore or TrollStore Lite. To get updates in SideStore or AltStore, add Henge's source, `https://raw.githubusercontent.com/Leviidev/Henge/main/repo.json`, or `https://itslevii.dev/repo.json` for all of Leviidev's apps. iOS or iPadOS 17 or later, on an A14 or M1 chip or newer. So far it's tested only on an iPhone 17 Pro: iPad support is new and hasn't run on a real iPad yet.
+## Source and build
 
-- **JIT** is required: StikDebug, TrollStore (which stops at iOS 17.0), TrollStore Lite (which needs a jailbreak), a jailbreak on its own, or the StikJIT helper built into Henge (iOS 26 or later).
-- **Storage:** about 43 GB free for macOS Sequoia. That's 17 GB for the download, which you can delete afterwards, and 26 GB for the Mac.
-- **Memory:** a Mac gets 4, 6 or 8 GB. Sign Henge with the increased memory limit entitlement if your certificate has it.
+This directory is a working Monolith checkout with its Git history, license, third-party notices, and original source layout preserved. The base commit is `71944c679ffe6bffdbe11ced90e5dbe4e100adeb`. [Upstream README](docs/UPSTREAM-README.md), [licensing](docs/licensing.md), [pinned sources](upstream-lock.json).
 
-Then open the Install tab, pick macOS Sequoia 15.6.1, and keep Henge open with the device plugged in. Tahoe 26.6.2 and macOS 27.2 are offered too: both install and run on an iPhone 17 Pro, though Tahoe's first setup is slow and macOS 27 is the slowest (Safari's pages may stay blank on it). Sonoma 14.6.1 and Ventura 13.6 are smaller downloads (14.1 and 12.3 GB) for devices short on storage: they install, set up, and run Safari (both tested on an iPhone 17 Pro). Monterey isn't offered yet: it installs, but its desktop never appears.
+## GitHub build
 
-## Sharing with the Mac
+In **Actions → Build PocketVPhone IPA → Run workflow**, start a build from `main`. The workflow uses the standard `xcode-27` arm64 runner and uploads **PocketVPhone-ipa** on success. Extract `PocketVPhone.ipa` from the artifact and re-sign it with your sideloading tool.
 
-Do this once for each Mac: open Terminal on the Mac, then in Henge open Details and tap **Type the Set Up Command**. Press Return on the Mac, and choose Allow when macOS asks about `henge-agent` and local networks. It needs the Mac's keyboard layout to be U.S.
+The app and installer are built from this repository's source. Build dependencies include pinned Husk and patched StikJIT. Guest installation assets come from the matching Monolith release, verified against the SHA-256 in `upstream-lock.json`; their license files are retained. The upstream app executable is not reused. The build rejects an IPA missing guest resources.
 
-Then a Henge folder in the Mac's home folder is the same folder as Files › Henge › Shared. What you copy on the Mac is copied on the device too, and the paste button pastes from the device into the Mac.
+A green build establishes compilation and packaging. JIT, guest creation and successful boot still need physical-device tests.
 
-## Known limits
+The physical test target is an iPad mini 7, A17 Pro, running iPadOS 27.0; the secondary target is an iPhone 15. This Linux development host can test portable Swift code and inspect firmware. Building the app requires **a Mac with Xcode 27+, xcodegen, and the upstream Husk/vphone build resources**.
 
-- Signing in to an Apple Account inside macOS fails with a verification error.
-- Graphics are tested on macOS's own apps, Chrome, Firefox, VS Code and Discord. Other apps may draw wrongly.
-- On macOS Sonoma, switching to a dynamic wallpaper (such as Sonoma) can stop the screen updating; opening any app brings it back. On Ventura, the Calendar icon in the Dock is missing its date.
-- For the first few minutes after you log in, macOS is busy starting up in the background, so apps open more slowly.
-- Only one Mac can start per launch. Quit Henge and open it again to start another, and to start one again after restarting or shutting down macOS.
-- iPadOS keeps some keyboard shortcuts for itself, such as Command-Tab.
-- It's emulation, so it runs slower than a real Mac.
+On that Mac, follow the upstream dependency setup, then build from this directory:
 
-## Screenshots
-
-<table>
-  <tr>
-    <td align="center" colspan="3"><img src="Screenshots/ipad.jpg" alt="Discord on an iPad"><br><sub>iPad</sub></td>
-  </tr>
-  <tr>
-    <td align="center" width="33%"><img src="Screenshots/macs.png" alt="Macs"><br><sub>Macs</sub></td>
-    <td align="center" width="33%"><img src="Screenshots/trackpad.png" alt="Trackpad"><br><sub>Trackpad</sub></td>
-    <td align="center" width="33%"><img src="Screenshots/install.png" alt="Install macOS"><br><sub>Install macOS</sub></td>
-  </tr>
-</table>
-
-<sub>Captured on a Mac: the app's own screens with sample data, at iPad and iPhone sizes, showing a frame from Henge's renderer.</sub>
-
-## Building
-
-To use Henge, install the [latest release](https://github.com/Leviidev/Henge/releases). Every change lands on `main` as it's made, so `main` can be unfinished between releases.
-
-On a Mac with Xcode 27 or later and `xcodegen`. Henge takes StikJIT, on-device pairing, libslirp and glib from a built [Husk](https://github.com/Leviidev/Husk) checkout at `~/Documents/Coding/Husk` (set `HUSK` to use another path):
-
-```bash
+```sh
 ios/scripts/fetch_deps.sh
 tools/build_ios_restore.sh
 make ios-lib
-ios/scripts/package_ipa.sh
+HENGE_IPA_OUT="$PWD/build/PocketVPhone.ipa" ios/scripts/package_ipa.sh
 ```
 
-That produces `~/Desktop/Henge.ipa`, and `package_ipa.sh --trollstore` writes `Henge.tipa`.
+The installer requires bundled vphone resources. Set `HUSK` and `VPHONE_RESOURCES` as described in the upstream build scripts when their source checkouts are outside the defaults. A resource-less IPA cannot create these guests. Internal Xcode target names remain `Henge`; the display name and bundle identifier are PocketVPhone's.
 
-`make` builds the engine for the Mac, `build/hengevm`, and `make test` runs its tests.
+## Linux checks
 
-## Licence
+Requires Python 3 and a Swift 6+ compiler (`SWIFTC=/path/to/swiftc` if needed). The check script also discovers an installed swiftly toolchain.
 
-GPL-2.0-or-later. Henge compiles in usbmuxd (GPLv2 or GPLv3) and code from Husk (GPL-2.0-or-later), so the shipped binary is a combined GPL work. It cannot go on the App Store. See [docs/licensing.md](docs/licensing.md).
+```sh
+python3 tools/check.py
+python3 tools/check.py --ipsw /absolute/path/to/firmware.ipsw
+```
 
-macOS and the Mac's boot ROM are Apple's and aren't part of Henge. Henge downloads both from Apple when you install.
+These commands compile and exercise the app's actual portable metadata/board-selection logic, optionally read one manifest from a real IPSW, and syntax-parse the changed iOS files. They do not restore a guest or modify the source IPSW. Apple SDK typechecking, signing, JIT, and on-device boot remain separate validation gates.
+
+See [current evidence and next gates](docs/pocketvphone-progress.md). Firmware, VM disks, pairing records and signing material stay outside version control.

@@ -30,6 +30,19 @@ struct GuestKind: Identifiable, Hashable {
         GuestKind(id: "Watch7,18", title: "Apple Watch", symbol: "applewatch", preset: "watchos-monolith", ramMB: 2048,
                   note: "Not yet: its system does not finish starting yet."),
     ]
+
+    /// The local-IPSW path covers every iPhone/iPad profile the firmware
+    /// engine knows. A profile is a patch recipe, not proof of a boot.
+    static func localIPSW(_ productType: String) -> GuestKind? {
+        guard let guest = VPhoneGuestDevice.named(productType) else { return nil }
+        switch guest.family {
+        case .iPhone, .iPad:
+            return GuestKind(id: guest.productType, title: guest.productName,
+                symbol: guest.isPad ? "ipad" : "iphone", preset: "standard", ramMB: 4096,
+                note: "Experimental: this firmware has not been verified to boot in PocketVPhone.")
+        default: return all.first { $0.id == guest.productType }
+        }
+    }
 }
 
 @MainActor
@@ -43,6 +56,7 @@ final class DeviceInstaller: ObservableObject {
     @Published var stage = 0
     @Published var stepProgress = 0.0
     @Published var title = ""
+    @Published var launchWhenReady: VirtualMac?
     /// The download: bytes so far of how many, and how fast (bytes a second).
     @Published var downloaded: Int64 = 0
     @Published var expected: Int64 = 0
@@ -98,6 +112,7 @@ final class DeviceInstaller: ObservableObject {
     /// download or restore.
     struct Resume: Codable, Equatable {
         let kind: String, osName: String, name: String, cpus: Int, vm: String, ecid: UInt64
+        var launchAfterInstall: Bool?
     }
     @Published var resumable: Resume? = DeviceInstaller.loadResume()
     nonisolated static var resumeFile: URL { root.appendingPathComponent("resume.json") }
@@ -114,7 +129,7 @@ final class DeviceInstaller: ObservableObject {
 
     /// The last steps again, on the machine the restore left.
     func resume() {
-        guard !busy, let r = resumable, let kind = GuestKind.all.first(where: { $0.id == r.kind }) else { return }
+        guard !busy, let r = resumable, let kind = GuestKind.localIPSW(r.kind) else { return }
         phase = .running
         stage = 3
         stepProgress = 0
@@ -135,6 +150,7 @@ final class DeviceInstaller: ObservableObject {
                 let mac = VirtualMac(name: r.name, ecid: r.ecid, seed: 0, ramMB: kind.ramMB, diskBytes: 64 << 30)
                 let made = try await finish(kind, osName: r.osName, vm: vm, mac: mac, resources: resources)
                 phase = .done("\(made.name) is in Devices.")
+                if r.launchAfterInstall == true { launchWhenReady = made }
             } catch {
                 HengeLog.log("device-install", "failed: \(error)")
                 phase = .failed("\(error)")
@@ -142,8 +158,9 @@ final class DeviceInstaller: ObservableObject {
         }
     }
 
-    func start(_ kind: GuestKind, _ pairing: VPhoneFirmwarePairing, name: String, cpus: Int) {
+    func start(_ kind: GuestKind, _ pairing: VPhoneFirmwarePairing, name: String, cpus: Int, localIPSW: URL? = nil) {
         guard !busy else { return }
+        launchWhenReady = nil
         phase = .running
         stage = 0
         stepProgress = 0
@@ -151,13 +168,17 @@ final class DeviceInstaller: ObservableObject {
         UIApplication.shared.isIdleTimerDisabled = true // a locked screen suspends the app and cuts the restore's connection
         let grace = UIApplication.shared.beginBackgroundTask(withName: "Monolith device install") {}
         Task {
+            // Files-provider access must outlive preparation and its async work.
+            let scoped = localIPSW?.startAccessingSecurityScopedResource() ?? false
             defer {
+                if scoped { localIPSW?.stopAccessingSecurityScopedResource() }
                 UIApplication.shared.isIdleTimerDisabled = false
                 UIApplication.shared.endBackgroundTask(grace)
             }
             do {
-                let mac = try await run(kind, pairing, name: name, cpus: cpus)
+                let mac = try await run(kind, pairing, name: name, cpus: cpus, launchAfterInstall: localIPSW != nil)
                 phase = .done("\(mac.name) is in Devices.")
+                if localIPSW != nil { launchWhenReady = mac }
             } catch {
                 HengeLog.log("device-install", "failed: \(error)")
                 phase = .failed("\(error)")
@@ -165,7 +186,7 @@ final class DeviceInstaller: ObservableObject {
         }
     }
 
-    private func run(_ kind: GuestKind, _ pairing: VPhoneFirmwarePairing, name: String, cpus: Int) async throws -> VirtualMac {
+    private func run(_ kind: GuestKind, _ pairing: VPhoneFirmwarePairing, name: String, cpus: Int, launchAfterInstall: Bool) async throws -> VirtualMac {
         guard let resources = Self.resources else { throw message("This build has no vphone resources (scripts/package_ipa.sh copies them).") }
         guard JITBootstrap.ready else { throw message("Turn on JIT first: the restore runs the device's own restore system.") }
         let root = Self.root
@@ -241,7 +262,8 @@ final class DeviceInstaller: ObservableObject {
         }
 
         // From here the restored machine is kept for a retry of the last steps.
-        saveResume(Resume(kind: kind.id, osName: pairing.iosName, name: name, cpus: cpus, vm: slug, ecid: ecid))
+        saveResume(Resume(kind: kind.id, osName: pairing.iosName, name: name, cpus: cpus, vm: slug, ecid: ecid,
+                          launchAfterInstall: launchAfterInstall))
         return try await finish(kind, osName: pairing.iosName, vm: vm, mac: mac, resources: resources)
     }
 
@@ -302,7 +324,7 @@ final class DeviceInstaller: ObservableObject {
         let start = Self.bytes(in: cache)
         var total: Int64 = 0
         for string in Set(urls) {
-            guard let url = URL(string: string) else { continue }
+            guard let url = URL(string: string), ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { continue }
             var request = URLRequest(url: url)
             request.httpMethod = "HEAD"
             if let (_, response) = try? await URLSession.shared.data(for: request) { total += max(response.expectedContentLength, 0) }

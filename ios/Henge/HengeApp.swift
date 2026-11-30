@@ -39,10 +39,11 @@ struct RootView: View {
     enum Tab: Hashable { case macs, install, settings }
 
     @ObservedObject private var machines = Machines.shared
+    @ObservedObject private var deviceInstaller = DeviceInstaller.shared
     @ObservedObject private var jit = JITCoordinator.shared
     @Environment(\.scenePhase) private var scenePhase
     @State private var running: VirtualMac?
-    @State private var tab = Tab.macs
+    @State private var tab = Machines.shared.all.isEmpty ? Tab.install : Tab.macs
     @AppStorage(DeskAppearance.key) private var appearance = DeskAppearance.system
 
     var body: some View {
@@ -90,6 +91,12 @@ struct RootView: View {
             }
         }
         .onChange(of: jit.attachGeneration) { _ in JITBootstrap.prewarm() } // the built-in helper attached
+        .onChange(of: deviceInstaller.launchWhenReady?.id) { _ in
+            guard let device = deviceInstaller.launchWhenReady else { return }
+            tab = .macs
+            running = device
+            deviceInstaller.launchWhenReady = nil
+        }
         .task { // testing only: HENGE_AUTOPILOT
             await Autopilot.run { mac in
                 // A session still on screen (its Mac stopped) is closed first: the same value again would start nothing.

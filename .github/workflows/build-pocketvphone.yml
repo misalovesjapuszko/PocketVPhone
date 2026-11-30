@@ -1,0 +1,115 @@
+name: Build PocketVPhone IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pocketvphone-ipa-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  HOMEBREW_NO_AUTO_UPDATE: 1
+  HUSK: ${{ github.workspace }}/Husk
+  IOS_DEPS: ${{ github.workspace }}/Husk/build/ios-arm64/sysroot
+  VPHONE_RESOURCES: ${{ github.workspace }}/PocketVPhone/work/vphone-resources
+  HENGE_IPA_OUT: ${{ github.workspace }}/artifacts/PocketVPhone.ipa
+
+jobs:
+  build:
+    # Standard arm64 hosted runner; do not use a paid -large/-xlarge label.
+    runs-on: xcode-27
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: PocketVPhone
+        shell: bash
+
+    steps:
+      - name: Check out PocketVPhone
+        uses: actions/checkout@v4
+        with:
+          path: PocketVPhone
+          persist-credentials: false
+
+      - name: Check out pinned Husk build dependencies
+        uses: actions/checkout@v4
+        with:
+          repository: Leviidev/Husk
+          ref: afe83d45b31194c4cc9f7b3db7ec2c757db8346e
+          path: Husk
+          persist-credentials: false
+
+      - name: Verify Xcode and portable app logic
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          python3 tools/check.py
+
+      - name: Cache dependency builds and pinned resources
+        uses: actions/cache@v4
+        with:
+          path: |
+            Husk/third_party/sources
+            Husk/third_party/build
+            Husk/build
+            PocketVPhone/work/ci
+          key: pocketvphone-xcode27-arm64-v1-${{ hashFiles('PocketVPhone/upstream-lock.json', 'Husk/scripts/build_ios.sh', 'Husk/scripts/build_rppairing_ios.sh') }}
+
+      - name: Install build tools
+        run: |
+          set -euo pipefail
+          for tool in xcodegen meson ninja pkg-config cmake; do
+            command -v "$tool" >/dev/null || brew install "$tool"
+          done
+          rustup target add aarch64-apple-ios
+
+      - name: Fetch Husk library sources
+        working-directory: Husk
+        run: bash scripts/fetch_sources.sh
+
+      - name: Build networking and pairing libraries
+        working-directory: Husk
+        run: |
+          bash scripts/build_ios.sh libffi glib libslirp
+          bash scripts/build_rppairing_ios.sh
+
+      - name: Copy dependencies and build patched StikJIT
+        run: |
+          zsh ios/scripts/fetch_deps.sh
+          bash ci/build-stikjit.sh "$GITHUB_WORKSPACE/StikJIT"
+          rm -rf ios/deps/StikJIT.xcframework
+          ditto "$GITHUB_WORKSPACE/StikJIT/StikJIT.xcframework" ios/deps/StikJIT.xcframework
+
+      - name: Fetch verified guest installation resources
+        run: python3 ci/fetch-vphone-resources.py
+
+      - name: Build restore libraries and engine
+        run: |
+          zsh tools/build_ios_restore.sh
+          make ios-lib
+
+      - name: Build and package PocketVPhone
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/artifacts"
+          zsh ios/scripts/package_ipa.sh
+          python3 ci/verify-ipa.py "$HENGE_IPA_OUT"
+
+      - name: Upload PocketVPhone IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: PocketVPhone-ipa
+          path: artifacts/PocketVPhone.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Xcode diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PocketVPhone-build-logs
+          path: PocketVPhone/ios/build/*.buildlog
+          if-no-files-found: ignore
+          retention-days: 7

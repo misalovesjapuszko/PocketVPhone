@@ -1,0 +1,20 @@
+{
+  "monolith": {
+    "url": "https://github.com/MakrSas/Monolith.git",
+    "tag": "v0.3.0-beta.1",
+    "commit": "71944c679ffe6bffdbe11ced90e5dbe4e100adeb",
+    "path": ".",
+    "role": "App, JIT engine, virtual hardware and on-device guest installer",
+    "resource_asset": {
+      "url": "https://github.com/MakrSas/Monolith/releases/download/v0.3.0-beta.1/Monolith.ipa",
+      "sha256": "f940443822d008e92ef4ae667110c4903df488b4a73566c62d29affa216468de",
+      "zip_prefix": "Payload/Henge.app/VPhoneResources/"
+    }
+  },
+  "vphone-linux": {
+    "url": "https://github.com/YahiaAngelo/vphone-linux.git",
+    "commit": "5c4e0ec33c0189ee10d484d965848b3b9d37e39f",
+    "path": "upstream/vphone-linux",
+    "role": "Read-only reference for Linux creation and prepared-guest diagnostics"
+  }
+}

@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Builds Henge for iOS and writes ~/Desktop/Henge.ipa (or ~/Desktop/Henge.tipa with --trollstore).
+# Builds PocketVPhone for iOS (the internal Xcode target remains Henge).
 # Unsigned build, then signed ad hoc inside out with the entitlements file named by the
 # HENGE_ENTITLEMENTS environment variable (default Henge/Henge.entitlements), as Husk's
 # package_ipa.sh does: the sideloader (SideStore, AltStore, Impactor) re-signs it
@@ -9,8 +9,8 @@ set -e
 IOS="$(cd "$(dirname "$0")/.." && pwd)"
 TROLLSTORE=false
 [ "$1" = "--trollstore" ] && TROLLSTORE=true
-OUT="${HENGE_IPA_OUT:-$HOME/Desktop/Monolith.ipa}" # HENGE_IPA_OUT: somewhere else (a trial build that must not replace the one on the Desktop)
-[ "$TROLLSTORE" = true ] && OUT="$HOME/Desktop/Monolith.tipa"
+OUT="${HENGE_IPA_OUT:-$HOME/Desktop/PocketVPhone.ipa}"
+[ "$TROLLSTORE" = true ] && OUT="${HENGE_IPA_OUT:-$HOME/Desktop/PocketVPhone.tipa}"
 [ -d "$IOS/deps/StikJIT.xcframework" ] || "$IOS/scripts/fetch_deps.sh"
 cd "$IOS"
 # vphone-cli's guest resources, for installing devices other than a Mac (VPHONE_RESOURCES: vphone's Contents/Resources).
@@ -22,9 +22,14 @@ if [ -d "$VR/guest-resources" ]; then
     # giving these dylibs the app's entitlements, and the guest's AMFI then refuses them.
     rm -f "$IOS/Henge/VPhoneResources/guest-resources.aar"
     aa archive -d "$VR/guest-resources" -o "$IOS/Henge/VPhoneResources/guest-resources.aar"
-else
-    echo "warning: no vphone resources at $VR: devices other than a Mac cannot be installed" >&2
+elif [ -s "$VR/guest-resources.aar" ]; then
+    # A pinned Monolith release already has guest binaries protected from
+    # sideloader re-signing. Preserve its archive and resource license files.
     mkdir -p "$IOS/Henge/VPhoneResources"
+    rsync -a --delete "$VR/" "$IOS/Henge/VPhoneResources/"
+else
+    echo "No guest resources at $VR; refusing to build an IPSW installer without them." >&2
+    exit 1
 fi
 xcodegen generate >/dev/null
 DD="$IOS/build/DerivedData"

@@ -5,7 +5,7 @@ import VPhoneCoreKit
 struct InstallView: View {
     @ObservedObject private var installer = Installer.shared
     @ObservedObject private var devices = DeviceInstaller.shared
-    @State private var target = "mac" // "mac", or a GuestKind's id
+    @State private var target = "ipsw" // "ipsw", "mac", or a GuestKind's id
     @ObservedObject private var jit = JITCoordinator.shared
     @State private var jitReady = JITBootstrap.ready
     @StateObject private var display = DisplayRouter()
@@ -40,7 +40,8 @@ struct InstallView: View {
                             .padding(18).frame(maxWidth: .infinity, alignment: .leading).deskCard(radius: 30).padding(.bottom, 14)
                         }
                         if !installer.busy { targetPicker }
-                        if target == "mac" { chooser } else if let kind = GuestKind.all.first(where: { $0.id == target }) {
+                        if target == "ipsw" { IPSWImportView(jitReady: jitReady) }
+                        else if target == "mac" { chooser } else if let kind = GuestKind.all.first(where: { $0.id == target }) {
                             DeviceChooser(kind: kind, jitReady: jitReady)
                                 .id(kind.id) // a new chooser per device: its versions and name are that device's
                         }
@@ -74,6 +75,7 @@ struct InstallView: View {
     private var targetPicker: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
+                targetButton("ipsw", "IPSW", "doc.badge.plus")
                 targetButton("mac", "Mac", "desktopcomputer")
                 ForEach(GuestKind.all) { kind in targetButton(kind.id, kind.title, kind.symbol, enabled: kind.available) }
             }

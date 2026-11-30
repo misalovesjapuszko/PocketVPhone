@@ -2,3 +2,20 @@ build/
 third_party/vphone-patcher/.build/
 third_party/vphone-patcher/.swiftpm/
 ios/Henge/VPhoneResources/
+
+# Local investigation, firmware, virtual machines, signing and pairing material.
+/work/
+/upstream/
+/guests/
+/exports/
+*.ipsw
+*.ipa
+*.tipa
+*.img
+*.qcow2
+*.hvsparse
+*.p12
+*.mobileprovision
+*.pem
+*.key
+__pycache__/
