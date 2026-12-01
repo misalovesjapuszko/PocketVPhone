@@ -54,6 +54,9 @@ requirements cannot be removed by accepting an IPSW.
   IPSW is rejected with a plain message before anything is read.
 - **Offsets and models.** Experimental installs are marked as such. A recognized firmware does
   not yet promise a boot.
+- **Choosing a current IPSW.** ZIP64 firmware is read with libzip first, so a manifest behind
+  multi-gigabyte members is found without scanning the archive. If selection still fails, the
+  message now names the archive reason instead of `VPhoneArchiveError error 1`.
 
 ## Appearance and icon
 

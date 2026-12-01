@@ -1,5 +1,6 @@
 import SwiftUI
 import AVFAudio
+import VPhoneArchiveKit
 
 @main
 struct HengeApp: App {
@@ -12,6 +13,11 @@ struct HengeApp: App {
         // allocator's first lines land in Documents/henge.log too.
         HengeLog.start()
         HengeLog.log("boot", "address space: \(henge_largest_reservation_gb()) GB can be reserved in one piece")
+        // ZIP64 IPSWs: BuildManifest.plist can sit behind multi-gigabyte members.
+        // libzip jumps straight to it; libarchive remains the fallback.
+        VPhoneArchiveReader.memberReader = { member, url in
+            try IPSWManifestReader.zipMember(member, from: url)
+        }
         EngineTuning.apply()
         HengeLog.logFootprint("app-launch")
         JITBootstrap.noteLaunchState()

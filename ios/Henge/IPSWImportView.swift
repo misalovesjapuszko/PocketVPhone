@@ -1,6 +1,5 @@
 import SwiftUI
 import UniformTypeIdentifiers
-import VPhoneArchiveKit
 import VPhoneCoreKit
 
 /// Choose an IPSW, identify its guest, and hand the local source to the same
@@ -89,14 +88,7 @@ struct IPSWImportView: View {
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
                 let info = try await Task.detached(priority: .userInitiated) {
-                    let entries = try VPhoneArchiveReader.entries(of: url)
-                    let manifests = entries.filter { $0.path == "BuildManifest.plist" }
-                    guard manifests.count == 1, let manifest = manifests.first,
-                          !manifest.isDirectory, !manifest.isSymlink,
-                          manifest.size > 0, manifest.size <= 32 << 20 else {
-                        throw IPSWMetadata.Failure.invalidManifest
-                    }
-                    return try IPSWMetadata(data: VPhoneArchiveReader.readMember("BuildManifest.plist", from: url))
+                    try IPSWMetadata(data: IPSWManifestReader.data(from: url))
                 }.value
                 let candidates = info.candidates(info.productTypes.compactMap { product in
                     guard let device = VPhoneGuestDevice.named(product), device.restoreBase == nil else { return nil }
@@ -110,7 +102,10 @@ struct IPSWImportView: View {
                 profiles = candidates
                 selected = candidates[0].id
                 file = url
-            } catch { self.error = error.localizedDescription }
+            } catch {
+                HengeLog.log("ipsw", "inspection failed for \(url.lastPathComponent): \(error)")
+                self.error = error.localizedDescription
+            }
         }
     }
 

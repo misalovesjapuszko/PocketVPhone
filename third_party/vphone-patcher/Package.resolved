@@ -1,13 +1,13 @@
 {
-  "originHash" : "d1f4d7cbdd4d3cdd1cfeefeb06d9ab6349bfd9e2426838dbae09809d9c941947",
+  "originHash" : "fe0e0114d44432e73eae39b037b55007dbe2f1830a211db48013e05bf7aaf499",
   "pins" : [
     {
       "identity" : "libarchive.xcframework",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Lakr233/libarchive.xcframework.git",
       "state" : {
-        "revision" : "82687c75e530917b7fbeb15cd5f9369524637155",
-        "version" : "1.0.0"
+        "revision" : "8ad2cac40f705d2b8b03311c3c3714b0a50d15ce",
+        "version" : "1.0.2"
       }
     },
     {

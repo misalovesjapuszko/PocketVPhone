@@ -8,6 +8,11 @@ import Foundation
 public enum VPhoneArchiveReader {
     private static let blockSize = 10240
 
+    /// The app can supply a ZIP64-safe reader for one member (libzip on iOS,
+    /// where current IPSWs put BuildManifest.plist behind multi-gigabyte
+    /// members). It is tried first; libarchive remains the fallback.
+    public static var memberReader: ((String, URL) throws -> Data)?
+
     public struct Entry: Sendable, Equatable {
         public let path: String
         public let size: Int64
@@ -40,7 +45,15 @@ public enum VPhoneArchiveReader {
     /// seek is cheap; for a compressed tar it is not, and the whole stream up
     /// to that point has to be decompressed.
     public static func readMember(_ member: String, from archive: URL) throws -> Data {
-        try withReader(archive) { reader in
+        if let memberReader {
+            do {
+                return try memberReader(member, archive)
+            } catch {
+                // libarchive is the fallback: an app-provided reader may not
+                // understand every archive (a tar, for example).
+            }
+        }
+        return try withReader(archive) { reader in
             while let entry = try nextHeader(reader, archive: archive) {
                 let path = archive_entry_pathname(entry).map { String(cString: $0) } ?? ""
                 guard path == member else {

@@ -11,7 +11,7 @@ let package = Package(
         .package(url: "https://github.com/p-x9/MachOKit.git", exact: "0.54.1"),
         .package(url: "https://github.com/Lakr233/libimg4-spm.git", exact: "0.1.1"),
         .package(url: "https://github.com/Lakr233/libcapstone-spm.git", exact: "0.1.3"),
-        .package(url: "https://github.com/Lakr233/libarchive.xcframework.git", exact: "1.0.0"),
+        .package(url: "https://github.com/Lakr233/libarchive.xcframework.git", exact: "1.0.2"),
         .package(url: "https://github.com/apple/swift-argument-parser.git", exact: "1.3.1"),
     ],
     targets: [

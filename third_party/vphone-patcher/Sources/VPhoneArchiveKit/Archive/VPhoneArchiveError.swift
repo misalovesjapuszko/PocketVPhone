@@ -1,7 +1,7 @@
 import ArchiveKit
 import Foundation
 
-public enum VPhoneArchiveError: Error, CustomStringConvertible {
+public enum VPhoneArchiveError: Error, LocalizedError, CustomStringConvertible {
     case cannotOpen(path: String, reason: String)
     case readFailed(path: String, reason: String)
     case writeFailed(path: String, reason: String)
@@ -29,6 +29,8 @@ public enum VPhoneArchiveError: Error, CustomStringConvertible {
             "Cancelled"
         }
     }
+
+    public var errorDescription: String? { description }
 }
 
 /// libarchive's own message for a handle, or a stand-in when it has none.

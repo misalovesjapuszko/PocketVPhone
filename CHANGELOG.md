@@ -24,6 +24,10 @@ Every change keeps its original author in the git history.
   selected again.
 - The JIT setup screen explains an unavailable built-in helper instead of leaving the pairing and
   pairing-file rows silently greyed out.
+- IPSW identification reads `BuildManifest.plist` through libzip first, so ZIP64 firmware whose
+  manifest sits behind multi-gigabyte members no longer fails with an opaque archive error. The
+  libarchive reader remains as a fallback, and archive errors now show their real reason.
+- Updated the pinned libarchive xcframework from 1.0.0 to 1.0.2.
 
 ### The screen is a Magic Trackpad 2
 - The session's trackpad is no longer a relative mouse: the engine presents it to the Mac as
