@@ -40,11 +40,10 @@ def main():
             manifest.write_bytes(archive.read(manifests[0]))
         command.append(str(manifest))
     subprocess.run(command, check=True)
-    # Parsing catches Swift syntax errors; Apple SDK typechecking remains a Mac gate.
-    subprocess.run([compiler, "-frontend", "-parse", *map(str, [
-        sources / name for name in ["IPSWImportView.swift", "DeviceInstaller.swift", "InstallView.swift", "HengeApp.swift"]
-    ])], check=True)
-    print("PASS: changed iOS Swift files parse (Apple SDK typecheck and device tests pending)")
+    # Parsing catches Swift syntax errors across the app; Apple SDK typechecking remains a Mac gate.
+    swift = sorted(sources.rglob("*.swift"))
+    subprocess.run([compiler, "-frontend", "-parse", *map(str, swift)], check=True)
+    print(f"PASS: all {len(swift)} iOS Swift files parse (Apple SDK typecheck and device tests pending)")
 
 
 if __name__ == "__main__":

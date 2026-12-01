@@ -35,7 +35,7 @@ struct JITSetupFlow: View {
                 }
         }
         .tint(Theme.accent)
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.propertyList, .data]) { result in
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.item]) { result in
             switch result {
             case .success(let url): jit.importPairingFile(url)
             case .failure(let failure):
@@ -64,11 +64,18 @@ struct JITSetupFlow: View {
     // MARK: Choose
 
     private var choose: some View {
-        page(symbol: "bolt.fill", title: "Turn on JIT",
+        let builtIn = HengeBuiltInJIT.unavailableReason
+        return page(symbol: "bolt.fill", title: "Turn on JIT",
              subtitle: "A virtual device needs memory it can write and then run, which on iOS only an attached "
                      + "debugger can grant. Choose how your \(device) gets one.") {
             VStack(spacing: 10) {
-                let builtIn = HengeBuiltInJIT.unavailableReason
+                if let builtIn {
+                    NoticeRow(symbol: "exclamationmark.triangle.fill", text: builtIn, tint: Desk.warn)
+                } else if HengeBuiltInJIT.helperIdentifier == nil {
+                    NoticeRow(symbol: "exclamationmark.triangle.fill",
+                              text: "This installation has no JIT helper. Reinstall PocketVPhone and keep its app extensions, or use StikDebug.",
+                              tint: Desk.warn)
+                }
                 way("Pair on this \(device)", symbol: "iphone.radiowaves.left.and.right",
                     detail: builtIn ?? (!OnDevicePairing.isSupported ? "Needs iOS 27 or later."
                         : jit.pairingSource == .onDevice ? "Paired on this \(device)."
@@ -82,17 +89,24 @@ struct JITSetupFlow: View {
                     enabled: builtIn == nil) { path.append(.importFile) }
                 way("Use StikDebug", symbol: "ant",
                     detail: JITBootstrap.isStikDebugInstalled ? "StikDebug is installed."
+                        : builtIn != nil ? "Works on this iOS version. Install StikDebug, then come back."
                         : "Enable JIT through the StikDebug app.",
                     done: jit.method == .stikDebug) { path.append(.stikDebug) }
                 way("Use TrollStore", symbol: "sparkles",
                     detail: JITBootstrap.isTrollStoreInstalled ? "TrollStore is installed."
-                        : "For a Monolith installed through TrollStore.",
+                        : "For a PocketVPhone installed through TrollStore.",
                     done: jit.method == .trollStore) { path.append(.trollStore) }
                 way("Use a jailbreak", symbol: "lock.open",
-                    detail: JITBootstrap.debuggedAtLaunch ? "JIT was already on when Monolith opened."
+                    detail: JITBootstrap.debuggedAtLaunch ? "JIT was already on when PocketVPhone opened."
                         : JITBootstrap.isJailbroken ? "A jailbreak was found. Turn on Allow JIT in Apps."
                         : "Dopamine can give every app JIT with one setting.",
                     done: jit.method == .jailbreak || JITBootstrap.debuggedAtLaunch) { path.append(.jailbreak) }
+            }
+            if builtIn != nil {
+                Text("The other ways above still work on this device.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Desk.dim)
+                    .padding(.horizontal, 2)
             }
             if jit.hasPairing && HengeBuiltInJIT.isAvailable {
                 Button { path.append(.connect) } label: {
@@ -146,7 +160,7 @@ struct JITSetupFlow: View {
 
     private var pairOnDevice: some View {
         page(symbol: "iphone.radiowaves.left.and.right", title: "Pair on this \(device)",
-             subtitle: "Monolith pretends to be a computer on your Wi-Fi, and your \(device) pairs with it "
+             subtitle: "PocketVPhone pretends to be a computer on your Wi-Fi, and your \(device) pairs with it "
                      + "the way it would with a computer.") {
             VStack(alignment: .leading, spacing: 14) {
                 point(1, "Turn on Wi-Fi, tap **Start pairing** below and allow Local Network access.",
@@ -154,10 +168,10 @@ struct JITSetupFlow: View {
                 point(2, "Open **Settings › Privacy & Security › Developer Mode**, scroll down and tap "
                        + "**Pair with \(OnDevicePairing.hostName)**.",
                       done: pairing.isShowingPin || pairedOnDevice)
-                point(3, "Enter the code Monolith shows. It also appears in a banner and a notification, "
+                point(3, "Enter the code PocketVPhone shows. It also appears in a banner and a notification, "
                        + "so you don't have to switch back.",
                       done: pairedOnDevice)
-                point(4, "Come back to Monolith.", done: pairedOnDevice)
+                point(4, "Come back to PocketVPhone.", done: pairedOnDevice)
             }
             .padding(16).hengeCard()
             pairingStatus
@@ -225,7 +239,7 @@ struct JITSetupFlow: View {
 
     private var importFile: some View {
         page(symbol: "doc.badge.plus", title: "Use a pairing file",
-             subtitle: "A pairing file made on a computer lets Monolith talk to this \(device) the same way.") {
+             subtitle: "A pairing file made on a computer lets PocketVPhone talk to this \(device) the same way.") {
             VStack(alignment: .leading, spacing: 14) {
                 point(1, "On a computer, make this \(device)'s pairing file with the "
                        + "[StikDebug pairing-file guide](https://github.com/StikDebug/StikDebug-Guide/blob/main/pairing_file.md).",
@@ -235,7 +249,7 @@ struct JITSetupFlow: View {
                 point(3, "Tap **Choose pairing file** and pick it.", done: jit.pairingSource == .imported)
             }
             .padding(16).hengeCard()
-            Label("The pairing file stays in Monolith's Documents folder and is only sent to Monolith's own helper.",
+            Label("The pairing file stays in PocketVPhone's Documents folder and is only sent to PocketVPhone's own helper.",
                   systemImage: "lock.fill")
                 .font(.system(size: 13)).foregroundStyle(Theme.textDim)
             if let error = jit.error { outcome(error, ok: false) }
@@ -255,12 +269,12 @@ struct JITSetupFlow: View {
 
     private var connect: some View {
         page(symbol: "network.badge.shield.half.filled", title: "Connect LocalDevVPN",
-             subtitle: "Monolith's helper reaches this \(device)'s debugging service through a local VPN. "
+             subtitle: "PocketVPhone's helper reaches this \(device)'s debugging service through a local VPN. "
                      + "Nothing leaves your \(device).") {
             VStack(alignment: .leading, spacing: 14) {
                 point(1, "Install [LocalDevVPN](\(LocalDevVPN.appStore.absoluteString)) from the App Store.",
                       done: LocalDevVPN.isInstalled)
-                point(2, "Tap **Connect LocalDevVPN**. It switches the VPN on and comes straight back to Monolith.")
+                point(2, "Tap **Connect LocalDevVPN**. It switches the VPN on and comes straight back to PocketVPhone.")
                 point(3, "Leave it connected whenever you turn JIT on.")
             }
             .padding(16).hengeCard()
@@ -281,9 +295,9 @@ struct JITSetupFlow: View {
              subtitle: "The first check downloads and mounts Apple's Developer Disk Image, "
                      + "which can take a minute.") {
             VStack(alignment: .leading, spacing: 14) {
-                point(1, "Tap **Check setup**. Monolith checks LocalDevVPN and prepares the Developer Disk Image.",
+                point(1, "Tap **Check setup**. PocketVPhone checks LocalDevVPN and prepares the Developer Disk Image.",
                       done: jit.prepared || attached)
-                point(2, "Tap **Enable JIT**. Monolith's helper attaches and a device can start.", done: attached)
+                point(2, "Tap **Enable JIT**. PocketVPhone's helper attaches and a device can start.", done: attached)
             }
             .padding(16).hengeCard()
 
@@ -339,14 +353,14 @@ struct JITSetupFlow: View {
 
     private var stikDebug: some View {
         page(symbol: "ant", title: "Use StikDebug",
-             subtitle: "StikDebug is a separate app that attaches to Monolith. Monolith sends it the JIT script "
-                     + "itself, so nothing needs configuring for Monolith inside StikDebug.") {
+             subtitle: "StikDebug is a separate app that attaches to PocketVPhone. PocketVPhone sends it the JIT script "
+                     + "itself, so nothing needs configuring for PocketVPhone inside StikDebug.") {
             VStack(alignment: .leading, spacing: 14) {
                 point(1, "Install [StikDebug](https://github.com/StikDebug/StikDebug/releases/latest).",
                       done: JITBootstrap.isStikDebugInstalled)
                 point(2, "Import this \(device)'s pairing file into StikDebug.")
                 point(3, "Install and connect [LocalDevVPN](\(LocalDevVPN.appStore.absoluteString)).")
-                point(4, "Whenever you start a device, Monolith opens StikDebug, which attaches and comes back.")
+                point(4, "Whenever you start a device, PocketVPhone opens StikDebug, which attaches and comes back.")
             }
             .padding(16).hengeCard()
         } actions: {
@@ -366,11 +380,11 @@ struct JITSetupFlow: View {
              subtitle: "TrollStore can enable JIT for apps it installed, with no pairing file, "
                      + "VPN or computer.") {
             VStack(alignment: .leading, spacing: 14) {
-                point(1, "Install Monolith.ipa through TrollStore, on an iOS version TrollStore supports. It carries the "
+                point(1, "Install PocketVPhone.ipa through TrollStore, on an iOS version TrollStore supports. It carries the "
                        + "entitlements TrollStore keeps, so the same file works there and in a sideloader.",
                       done: JITBootstrap.isInstalledWithTrollStore)
                 point(2, "In TrollStore's Settings, turn on URL Scheme. TrollStore ignores enable-jit requests without it.")
-                point(3, "Whenever a device starts, Monolith asks TrollStore to enable JIT. TrollStore opens Monolith, "
+                point(3, "Whenever a device starts, PocketVPhone asks TrollStore to enable JIT. TrollStore opens PocketVPhone, "
                        + "attaches to it for a moment and lets go, which leaves it allowed to run code it wrote.")
             }
             .padding(16).hengeCard()
@@ -394,16 +408,16 @@ struct JITSetupFlow: View {
     private var jailbreak: some View {
         page(symbol: "lock.open", title: "Use a jailbreak",
              subtitle: "On a device jailbroken with Dopamine, JIT is a setting: the jailbreak marks every app as "
-                     + "debugged when it opens, and a debugged app may run code it wrote. Monolith needs nothing else.") {
+                     + "debugged when it opens, and a debugged app may run code it wrote. PocketVPhone needs nothing else.") {
             VStack(alignment: .leading, spacing: 14) {
                 point(1, "Open Dopamine and go to its Settings.", done: JITBootstrap.isJailbroken)
                 point(2, "Turn on Allow JIT in Apps.")
-                point(3, "Close Monolith completely and open it again. The setting applies to apps as they start.",
+                point(3, "Close PocketVPhone completely and open it again. The setting applies to apps as they start.",
                       done: JITBootstrap.debuggedAtLaunch)
             }
             .padding(16).hengeCard()
             if JITBootstrap.debuggedAtLaunch {
-                Label("Monolith was marked as debugged when it opened, so JIT is on.", systemImage: "checkmark.circle.fill")
+                Label("PocketVPhone was marked as debugged when it opened, so JIT is on.", systemImage: "checkmark.circle.fill")
                     .font(.system(size: 13)).foregroundStyle(.green)
             } else if !JITBootstrap.isJailbroken {
                 Label("No jailbreak was found on this \(device).", systemImage: "info.circle")

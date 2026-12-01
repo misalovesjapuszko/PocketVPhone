@@ -6,6 +6,25 @@ Every change keeps its original author in the git history.
 
 ## Unreleased
 
+### PocketVPhone: an iOS/iPadOS runner
+- The app is now scoped to iPhone and iPad guests. Install opens the IPSW flow directly; the
+  macOS installer, the HomePod/watch/TV catalog, and Mac Apps are no longer surfaced. The engine
+  keeps its upstream code paths for compatibility, but the product surface is iOS/iPadOS only.
+- Session details hide macOS-only sharing, pointer and "Lighter macOS" sections for guests
+  restored from an IPSW.
+- New theme: night-navy page, floating cards, an iris-to-blue signal gradient for primary actions,
+  teal live state, and a gradient progress bar.
+- Original app icon drawn from geometry by `tools/make_icon.py` (virtual iPhone + play mark),
+  covering the flat sizes `Info.plist` names, the Icon Composer layers, and `docs/icon.svg`.
+
+### Fixes
+- Choosing an IPSW no longer greys out firmware from Files providers: the picker accepts any
+  item and validates the `.ipsw` extension itself.
+- The pairing-file picker uses the same open filter, so `.mobiledevicepairing` files can be
+  selected again.
+- The JIT setup screen explains an unavailable built-in helper instead of leaving the pairing and
+  pairing-file rows silently greyed out.
+
 ### The screen is a Magic Trackpad 2
 - The session's trackpad is no longer a relative mouse: the engine presents it to the Mac as
   a Magic Trackpad 2 (Apple's vendor multitouch format) on the xHCI USB bus, so the guest's

@@ -1,67 +1,63 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Your Mac as you left it, and one big button.
+/// Your virtual iPhone or iPad as you left it, and one big button.
 struct HomeView: View {
     @ObservedObject private var machines = Machines.shared
+    @ObservedObject private var devices = DeviceInstaller.shared
     @ObservedObject private var jit = JITCoordinator.shared
-    @ObservedObject private var installer = Installer.shared
     @Binding var running: VirtualMac?
     @Binding var tab: RootView.Tab
     @State private var picking = false
     @State private var jitReady = JITBootstrap.ready
     @State private var chosen: UUID?
-    @State private var showMacApps = false
-    @AppStorage(MacAppsFeature.key) private var macApps = false
 
-    /// The Mac on show: the one picked, or the one used last.
-    private var mac: VirtualMac? {
-        if let chosen, let mac = machines.all.first(where: { $0.id == chosen }) { return mac }
+    /// The device on show: the one picked, or the one used last.
+    private var machine: VirtualMac? {
+        if let chosen, let machine = machines.all.first(where: { $0.id == chosen }) { return machine }
         return machines.all.max { ($0.lastUsed ?? $0.added) < ($1.lastUsed ?? $1.added) }
     }
+
+    private var guestSymbol: String { Device.isPad ? "ipad" : "iphone" }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 14) {
                     notices
-                    if let mac {
-                        MacHero(mac: mac, jitReady: jitReady, start: { running = mac }, turnOnJIT: { jit.enable() },
-                                jitNote: jitReady ? nil : (JITBootstrap.lastFailure ?? jit.automaticDescription))
+                    if let machine {
+                        DeviceHero(machine: machine, jitReady: jitReady, start: { running = machine }, turnOnJIT: { jit.enable() },
+                                   jitNote: jitReady ? nil : (JITBootstrap.lastFailure ?? jit.automaticDescription))
                         HStack(spacing: 10) {
-                            FactTile(title: "Disk", value: ByteText.string(UInt64(max(mac.bytesUsed, 0))))
-                            FactTile(title: "Last used", value: mac.lastUsedText)
+                            FactTile(title: "Disk", value: ByteText.string(UInt64(max(machine.bytesUsed, 0))))
+                            FactTile(title: "Last used", value: machine.lastUsedText)
                         }
-                        others(besides: mac)
+                        others(besides: machine)
                     } else {
-                        firstMac
+                        firstDevice
                     }
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
                 .deskColumn()
             }
-            .background(Desk.page)
-            .navigationTitle("Monolith")
+            .background { Desk.backdrop }
+            .navigationTitle("PocketVPhone")
             .navigationDestination(for: VirtualMac.self) { MacSettingsView(mac: $0) }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
-                        Button("Add Apple Watch or Apple TV…", systemImage: "applewatch") { picking = true }
-                        Divider()
-                        Button("Install macOS…", systemImage: "macwindow") { tab = .install }
+                        Button("Choose IPSW…", systemImage: "arrow.down.circle") { tab = .install }
                         Button("Bring in a device from a folder…", systemImage: "folder") { picking = true }
-                        if macApps { Button("Mac Apps…", systemImage: "app.badge") { showMacApps = true } }
                     } label: {
                         Image(systemName: "plus")
                     }
-                    .accessibilityLabel("Add a device")
+                    .accessibilityLabel("Add a virtual device")
                 }
             }
             .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { result in
                 if case let .success(url) = result { machines.importFolder(url) }
             }
-            .sheet(isPresented: $showMacApps) { MacAppsView() }
             .task {
                 while !Task.isCancelled { // the region may be claimed after a hand-off to StikDebug
                     jitReady = JITBootstrap.ready
@@ -75,9 +71,9 @@ struct HomeView: View {
         if Device.chipTooOld {
             NoticeRow(symbol: "exclamationmark.triangle.fill", text: Device.chipTooOldText, tint: Desk.bad)
         }
-        if installer.busy {
+        if devices.busy {
             Button { tab = .install } label: {
-                NoticeRow(symbol: "arrow.down.circle.fill", text: "Installing \(installer.machineName)…", trailing: "See")
+                NoticeRow(symbol: "arrow.down.circle.fill", text: "Installing \(devices.title)…", trailing: "See")
             }
         }
         if let name = machines.importing {
@@ -89,26 +85,39 @@ struct HomeView: View {
         }
     }
 
-    private var firstMac: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "macwindow.on.rectangle")
-                .font(.system(size: 54, weight: .light))
-                .foregroundStyle(Desk.accentLight)
-                .frame(maxWidth: .infinity)
-                .frame(height: 190)
-                .background(Desk.raised.opacity(0.5), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            Text("Nothing here yet").font(.system(size: 24, weight: .bold))
-            Text("Add an Apple Watch or Apple TV, bring in a device made on a computer, or install macOS on this \(Device.name).")
+    private var firstDevice: some View {
+        VStack(spacing: 16) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .fill(Desk.raised.opacity(0.55))
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .stroke(Desk.hairline, lineWidth: 0.5)
+                VStack(spacing: 12) {
+                    Image(systemName: guestSymbol)
+                        .font(.system(size: 58, weight: .light))
+                        .foregroundStyle(Desk.accentGradient)
+                    HStack(spacing: 7) {
+                        Circle().fill(Desk.signal).frame(width: 7, height: 7)
+                        Text("iOS / iPadOS")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(Desk.dim)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 190)
+            Text("No virtual devices yet")
+                .font(.system(size: 24, weight: .bold))
+                .foregroundStyle(Desk.text)
+            Text("Choose an iPhone or iPad firmware. PocketVPhone prepares the virtual device and starts it here.")
                 .font(.system(size: 15)).foregroundStyle(Desk.dim).multilineTextAlignment(.center)
-            Button("Add Apple Watch or Apple TV") { picking = true }.buttonStyle(DeskButtonStyle())
-            Text("Pick the device folder made on a computer (tools/export_vphone.sh), from Files or a USB drive.")
-                .font(.system(size: 13)).foregroundStyle(Desk.dim).multilineTextAlignment(.center)
+            Button("Choose IPSW") { tab = .install }.buttonStyle(DeskButtonStyle())
+            Text("Prepared device folders still work as a development import.")
+                .font(.system(size: 13)).foregroundStyle(Desk.faint).multilineTextAlignment(.center)
             Button("Bring in a device from a folder") { picking = true }
                 .font(.system(size: 15, weight: .semibold)).foregroundStyle(Desk.accentLight)
-            Button("Install macOS on this \(Device.name)") { tab = .install }
-                .font(.system(size: 15, weight: .semibold)).foregroundStyle(Desk.accentLight)
         }
-        .padding(14)
+        .padding(16)
         .deskCard(radius: 30)
     }
 
@@ -159,34 +168,40 @@ extension VirtualMac {
     }
 }
 
-/// The picture of the Mac, its name, and Start.
-private struct MacHero: View {
-    let mac: VirtualMac
+/// The picture of the device, its name, and Start.
+private struct DeviceHero: View {
+    let machine: VirtualMac
     let jitReady: Bool
     let start: () -> Void
     let turnOnJIT: () -> Void
     let jitNote: String?
     @AppStorage("henge.cpus") private var cpus = 4
 
+    private var guestSymbol: String {
+        if machine.name.localizedCaseInsensitiveContains("ipad") { return "ipad" }
+        if machine.name.localizedCaseInsensitiveContains("iphone") { return "iphone" }
+        return machine.screen.width >= machine.screen.height ? "ipad" : "iphone"
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            NavigationLink(value: mac) {
+            NavigationLink(value: machine) {
                 VStack(spacing: 0) {
                     preview
                     HStack {
-                        Text(mac.name).font(.system(size: 24, weight: .bold)).foregroundStyle(Desk.text).lineLimit(1)
+                        Text(machine.name).font(.system(size: 24, weight: .bold)).foregroundStyle(Desk.text).lineLimit(1)
                         Spacer()
                         Text(jitReady ? "JIT on" : "JIT off")
                             .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(jitReady ? Desk.good : Desk.warn)
+                            .foregroundStyle(jitReady ? Desk.signal : Desk.warn)
                             .padding(.horizontal, 11)
                             .padding(.vertical, 5)
-                            .background((jitReady ? Desk.good : Desk.warn).opacity(0.13), in: Capsule())
+                            .background((jitReady ? Desk.signal : Desk.warn).opacity(0.13), in: Capsule())
                         Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Desk.faint)
                     }
                     .padding(.top, 15)
                     .padding(.horizontal, 5)
-                    Text("\(mac.summary) · \(cpus) CPUs")
+                    Text("\(machine.summary) · \(cpus) CPUs")
                         .font(.system(size: 15))
                         .foregroundStyle(Desk.dim)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -197,7 +212,7 @@ private struct MacHero: View {
             .buttonStyle(.plain)
             if jitReady {
                 Button(action: start) {
-                    if InstantResume.enabled && InstantResume.hasSave(for: mac) {
+                    if InstantResume.enabled && InstantResume.hasSave(for: machine) {
                         Label("Resume", systemImage: "play.fill")
                     } else {
                         Label("Start", systemImage: "play.fill")
@@ -224,15 +239,15 @@ private struct MacHero: View {
     @ViewBuilder private var preview: some View {
         ZStack {
             Desk.raised.opacity(0.5)
-            if let image = UIImage(contentsOfFile: MacPreview.file(for: mac).path) {
+            if let image = UIImage(contentsOfFile: MacPreview.file(for: machine).path) {
                 Image(uiImage: image).resizable().aspectRatio(contentMode: .fill)
             } else {
-                Image(systemName: "macwindow.on.rectangle")
-                    .font(.system(size: 46, weight: .light))
+                Image(systemName: guestSymbol)
+                    .font(.system(size: 52, weight: .light))
                     .foregroundStyle(Desk.faint)
             }
         }
-        .aspectRatio(mac.aspect, contentMode: .fit)
+        .aspectRatio(machine.aspect, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Desk.hairline, lineWidth: 0.5))
         .accessibilityHidden(true)

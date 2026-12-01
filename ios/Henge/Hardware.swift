@@ -7,7 +7,7 @@ enum Device {
     static let isPad = UIDevice.current.userInterfaceIdiom == .pad
     static let name = isPad ? "iPad" : "iPhone"
 
-    /// A Mac's screen that fills this device on its side: 1920 wide, as tall as the shape asks. iPads and
+    /// A guest's screen that fills this device on its side: 1920 wide, as tall as the shape asks. iPads and
     /// squarer phones (iPhone Duo, about 1.46:1) would get bars above and below at 16:9. Phones wider
     /// than 16:9 come out at 1920×1080, as before.
     static var fittingScreen: (width: Int, height: Int) {
@@ -34,7 +34,7 @@ enum Device {
         return (Int((Double(s.width) / 264 * 25.4).rounded()), Int((Double(s.height) / 264 * 25.4).rounded()))
     }
 
-    /// How much memory to suggest for a new Mac: what leaves this device room for iOS.
+    /// How much memory to suggest for a new guest: what leaves this device room for iOS.
     static var suggestedRAMGB: Int {
         let mb = ProcessInfo.processInfo.physicalMemory >> 20
         // m4 fork: an 8 GB iPad (7.4 GB usable) thrashes and kills the Mac at 6 GB: 16 GB devices only.
@@ -47,12 +47,12 @@ enum Device {
 
     /// What a choice risks on this device, if anything. An install always gets at least 2 GB (Installer.install).
     static func memoryNote(_ gb: Int) -> String? {
-        if gb < 4 { return "macOS has little room under 4 GB, so it can be very slow." }
-        if gb > suggestedRAMGB { return "More than \(suggestedRAMGB) GB is a lot for this \(name): iOS may close Monolith when the guest gets busy." }
+        if gb < 4 { return "The guest has little room under 4 GB, so it can be very slow." }
+        if gb > suggestedRAMGB { return "More than \(suggestedRAMGB) GB is a lot for this \(name): iOS may close PocketVPhone when the guest gets busy." }
         return nil
     }
 
-    /// The virtual CPU offers Armv8.5 instructions (core/sysreg.c), and macOS uses them. They run as
+    /// The virtual CPU offers Armv8.5 instructions (core/sysreg.c), and the guest uses them. They run as
     /// they are, so the chip needs them too: A14, M1 and later, which is iPhone13,x and iPad13,x up.
     static let chipTooOld: Bool = {
         let model = HengeLog.deviceModel
@@ -61,7 +61,7 @@ enum Device {
         return major < 13
     }()
 
-    static let chipTooOldText = "macOS won't run on this \(name). Monolith needs an A14 or M1 chip or newer."
+    static let chipTooOldText = "A virtual device won't run on this \(name). PocketVPhone needs an A14 or M1 chip or newer."
 }
 
 /// A keyboard attached to the device. iOS reports each key going down and coming up by its HID usage,

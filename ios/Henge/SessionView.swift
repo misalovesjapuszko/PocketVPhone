@@ -115,7 +115,7 @@ struct SessionView: View {
                         floatingControls(layout)
                     }
                     if pointerRefused && !showRevealHint {
-                        Label("Make Monolith full screen to use the trackpad or mouse as the device's pointer", systemImage: "cursorarrow.rays")
+                        Label("Make PocketVPhone full screen to use the trackpad or mouse as the device's pointer", systemImage: "cursorarrow.rays")
                             .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 18).padding(.vertical, 12)
@@ -135,7 +135,7 @@ struct SessionView: View {
                             .allowsHitTesting(false)
                     }
                     if showWallpaperTip && !showRevealHint && !pointerRefused {
-                        Label("For more speed, give this Mac a still wallpaper and set its screen saver to Never in System Settings.", systemImage: "speedometer")
+                        Label("For more speed, turn off motion and animated wallpapers in the guest's Settings.", systemImage: "speedometer")
                             .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(.white)
                             .multilineTextAlignment(.leading)
@@ -579,52 +579,54 @@ struct SessionView: View {
                     Text("Brightness dims only the device's screen.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
-                Section("Pointer") {
-                    Picker("Size", selection: $cursorScale) {
-                        Text("1×").tag(1)
-                        Text("2×").tag(2)
-                        Text("3×").tag(3)
+                if !mac.isResearch {
+                    Section("Pointer") {
+                        Picker("Size", selection: $cursorScale) {
+                            Text("1×").tag(1)
+                            Text("2×").tag(2)
+                            Text("3×").tag(3)
+                        }
+                        .pickerStyle(.segmented)
+                        Toggle("Sharp edges", isOn: $sharpCursor)
+                        LabeledContent("Scroll speed", value: String(format: "%.1f×", scrollSpeed))
+                        Slider(value: $scrollSpeed, in: 0.1...1.5)
+                        Text("The guest supplies a small pointer image. Enlarging it can look blurry; 1× is the sharpest on an iPad. Scroll speed changes apply immediately.")
+                            .font(.footnote).foregroundStyle(.secondary)
                     }
-                    .pickerStyle(.segmented)
-                    Toggle("Sharp edges", isOn: $sharpCursor)
-                    LabeledContent("Scroll speed", value: String(format: "%.1f×", scrollSpeed))
-                    Slider(value: $scrollSpeed, in: 0.1...1.5)
-                    Text("The guest supplies a small pointer image. Enlarging it can look blurry; 1× is the sharpest on an iPad. Scroll speed changes apply immediately.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-                Section("Sharing") {
-                    LabeledContent("Clipboard and folder", value: helperRunning ? "On" : "Not set up")
-                    if !helperRunning {
-                        Button("Type the Set Up Command") {
+                    Section("Sharing") {
+                        LabeledContent("Clipboard and folder", value: helperRunning ? "On" : "Not set up")
+                        if !helperRunning {
+                            Button("Type the Set Up Command") {
+                                showDetails = false
+                                Task {
+                                    try? await Task.sleep(nanoseconds: 600_000_000)
+                                    await Sharing.typeSetUpCommand()
+                                }
+                            }
+                        }
+                        Text(helperRunning
+                             ? "Put files in Files, PocketVPhone, Shared to see them in the PocketVPhone folder in this Mac's home folder. What you copy on the Mac is copied here too, and the paste button pastes from here into the Mac."
+                             : "Once for each Mac: open Terminal on the Mac, tap this, then press Return. When macOS asks about henge-agent and local networks, choose Allow. It types \(Sharing.setUpCommand) and needs the Mac's keyboard layout to be U.S.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Section("Lighter macOS") {
+                        Button("Type the Lighter macOS Command") {
                             showDetails = false
                             Task {
                                 try? await Task.sleep(nanoseconds: 600_000_000)
-                                await Sharing.typeSetUpCommand()
+                                await Keys.typeSlowly(Sharing.lightenCommand)
                             }
                         }
-                    }
-                    Text(helperRunning
-                         ? "Put files in Files, Monolith, Shared to see them in the Monolith folder in this Mac's home folder. What you copy on the Mac is copied here too, and the paste button pastes from here into the Mac."
-                         : "Once for each Mac: open Terminal on the Mac, tap this, then press Return. When macOS asks about henge-agent and local networks, choose Allow. It types \(Sharing.setUpCommand) and needs the Mac's keyboard layout to be U.S.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-                Section("Lighter macOS") {
-                    Button("Type the Lighter macOS Command") {
-                        showDetails = false
-                        Task {
-                            try? await Task.sleep(nanoseconds: 600_000_000)
-                            await Keys.typeSlowly(Sharing.lightenCommand)
+                        Button("Type the Undo Command") {
+                            showDetails = false
+                            Task {
+                                try? await Task.sleep(nanoseconds: 600_000_000)
+                                await Keys.typeSlowly(Sharing.unlightenCommand)
+                            }
                         }
+                        Text("Less drawing for the emulated CPUs: window and Dock animations, desktop widgets, the screen saver and a moving wallpaper go. Open Terminal on the Mac, tap the button and press Return, then log out and back in. Also turn on Reduce Motion and Reduce Transparency in the Mac's System Settings, Accessibility. Undo puts it back, apart from the wallpaper. Needs the Mac's keyboard layout to be U.S.")
+                            .font(.footnote).foregroundStyle(.secondary)
                     }
-                    Button("Type the Undo Command") {
-                        showDetails = false
-                        Task {
-                            try? await Task.sleep(nanoseconds: 600_000_000)
-                            await Keys.typeSlowly(Sharing.unlightenCommand)
-                        }
-                    }
-                    Text("Less drawing for the emulated CPUs: window and Dock animations, desktop widgets, the screen saver and a moving wallpaper go. Open Terminal on the Mac, tap the button and press Return, then log out and back in. Also turn on Reduce Motion and Reduce Transparency in the Mac's System Settings, Accessibility. Undo puts it back, apart from the wallpaper. Needs the Mac's keyboard layout to be U.S.")
-                        .font(.footnote).foregroundStyle(.secondary)
                 }
                 Section("Log") {
                     VStack(alignment: .leading, spacing: 1) {
@@ -770,7 +772,7 @@ struct SessionView: View {
                 lastGPUFrames = gpuFrames
                 JITBootstrap.releaseLingeringDebugger()
             }
-            if tick == 60 && !stillWallpaperTipShown { // about when the desktop is up after a login
+            if tick == 60 && !stillWallpaperTipShown && !mac.isResearch { // about when the desktop is up after a login
                 stillWallpaperTipShown = true
                 showWallpaperTip = true
                 DispatchQueue.main.asyncAfter(deadline: .now() + 10) { showWallpaperTip = false }

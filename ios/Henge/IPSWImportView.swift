@@ -61,10 +61,16 @@ struct IPSWImportView: View {
         }
         .padding(18).frame(maxWidth: .infinity, alignment: .leading).deskCard(radius: 30)
         .fileImporter(isPresented: $choosing,
-                      allowedContentTypes: [UTType(filenameExtension: "ipsw") ?? .data],
+                      allowedContentTypes: [.item],
                       allowsMultipleSelection: false) { result in
             switch result {
-            case .success(let files): if let file = files.first { inspect(file) }
+            case .success(let files):
+                guard let file = files.first else { return }
+                guard file.pathExtension.lowercased() == "ipsw" else {
+                    error = "That isn't an IPSW. Choose an Apple firmware file ending in .ipsw."
+                    return
+                }
+                inspect(file)
             case .failure(let failure): error = failure.localizedDescription
             }
         }

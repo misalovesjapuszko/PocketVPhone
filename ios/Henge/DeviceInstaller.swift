@@ -5,42 +5,34 @@ import Foundation
 import VPhoneCoreKit
 import VPhoneInstaller
 
-/// A device other than a Mac that Monolith installs the way vphone-cli does, all on this phone: Apple's
-/// firmware downloaded, prepared and patched by vphone's code, restored by Monolith's engine, then vphone's
-/// installer writing the guest system through Monolith's own APFS code.
+/// A virtual iPhone or iPad that PocketVPhone installs the way vphone-cli does, all on this
+/// device: Apple's firmware downloaded, prepared and patched by vphone's code, restored by
+/// PocketVPhone's engine, then vphone's installer writing the guest system through the app's
+/// own APFS code.
+///
+/// PocketVPhone is an iOS/iPadOS runner: the catalog in this file is deliberately limited to
+/// iPhone and iPad profiles. The engine still knows other guest shapes, but they are not
+/// offered here.
 struct GuestKind: Identifiable, Hashable {
     let id: String          // the product type vphone knows it by
     let title: String
-    let symbol: String
     let preset: String      // vphone's patch preset
     let ramMB: Int
-    let note: String?       // why it is not offered yet, or what to expect
+    let note: String?       // what to expect, or why it is not offered
     var available: Bool { note == nil || !note!.hasPrefix("Not yet") }
-    /// A stock kernel checks the system's seal: customised after the restore and sealed again.
+    /// Kept for the installer's generic path; no offered iOS/iPadOS preset needs it today.
     var sealsAfterRestore: Bool { preset == "watchos-monolith" }
 
-    static let all: [GuestKind] = [
-        GuestKind(id: "AudioAccessory5,1", title: "HomePod mini", symbol: "homepodmini", preset: "homepod-mini", ramMB: 2048, note: nil),
-        GuestKind(id: "HomeAccessory17,1", title: "HomeView", symbol: "homekit", preset: "homeview", ramMB: 3072,
-                  note: "Beta: the first start takes a few minutes. Settings: pull down from the top-right corner, or Apps below the screen."),
-        GuestKind(id: "AppleTV14,1", title: "Apple TV 4K", symbol: "appletv", preset: "tvos", ramMB: 3072,
-                  note: "Not yet: being tested."),
-        GuestKind(id: "iPhone17,3", title: "iPhone", symbol: "iphone", preset: "standard", ramMB: 4096,
-                  note: "Not yet: being tested."),
-        GuestKind(id: "Watch7,18", title: "Apple Watch", symbol: "applewatch", preset: "watchos-monolith", ramMB: 2048,
-                  note: "Not yet: its system does not finish starting yet."),
-    ]
-
-    /// The local-IPSW path covers every iPhone/iPad profile the firmware
-    /// engine knows. A profile is a patch recipe, not proof of a boot.
+    /// The local-IPSW path covers every iPhone/iPad profile the firmware engine knows.
+    /// A profile is a patch recipe, not proof of a boot.
     static func localIPSW(_ productType: String) -> GuestKind? {
         guard let guest = VPhoneGuestDevice.named(productType) else { return nil }
         switch guest.family {
         case .iPhone, .iPad:
             return GuestKind(id: guest.productType, title: guest.productName,
-                symbol: guest.isPad ? "ipad" : "iphone", preset: "standard", ramMB: 4096,
+                preset: "standard", ramMB: 4096,
                 note: "Experimental: this firmware has not been verified to boot in PocketVPhone.")
-        default: return all.first { $0.id == guest.productType }
+        default: return nil
         }
     }
 }

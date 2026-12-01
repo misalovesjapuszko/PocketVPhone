@@ -1,6 +1,6 @@
-# PocketVPhone progress — 2026-11-30
+# PocketVPhone progress — 2026-12-02
 
-The product target is an IPSW-first app that creates and runs guests locally on iPhone/iPad. The earlier prepared-guest milestone is retained only as a diagnostic route. Its exporter was inspected and its native sparse packer compiled, but no Linux guest exporter was added.
+The product target is an IPSW-first app that creates and runs **iOS/iPadOS** guests locally on iPhone/iPad. macOS, watchOS, tvOS and audioOS are outside the product surface. The earlier prepared-guest milestone is retained only as a diagnostic route. Its exporter was inspected and its native sparse packer compiled, but no Linux guest exporter was added.
 
 ## Implemented source
 
@@ -10,8 +10,10 @@ The product target is an IPSW-first app that creates and runs guests locally on 
 | `ios/Henge/IPSWMetadata.swift` | Portable manifest validation and board matching, including alias deduplication |
 | `ios/Henge/DeviceInstaller.swift` | Reuses the existing pipeline with a local IPSW; retains Files-provider access throughout installation; supports iPhone/iPad profiles and resuming their final stages |
 | `ios/Henge/HengeApp.swift` | New installations open Install; completed local-file installs open their guest session |
-| `ios/Henge/InstallView.swift` | IPSW is the default installation method; existing paths remain accessible |
+| `ios/Henge/InstallView.swift` | IPSW is the only installation path; macOS and accessory catalogs are not surfaced |
 | `ios/Henge/Info.plist`, `ios/project.yml` | PocketVPhone display name and app/helper bundle identifiers |
+| `ios/Henge/Theme.swift` | Night-navy palette, iris/blue signal gradient, teal live state |
+| `tools/make_icon.py` | Original geometric icon; writes flat sizes, Icon Composer layers and SVG |
 
 The new path invokes upstream `MonolithFirmwareCommands` with the selected source's local path, a detected `--device`, and the upstream catalog's companion cloudOS. It does not shell out to Linux or use the user's running Linux restore. It uses the engine's standard phone/tablet patch preset and 4096 MB requested guest memory; actual allocation remains subject to upstream host memory limits. That setting has not been validated on either physical target.
 
@@ -21,7 +23,9 @@ The new path invokes upstream `MonolithFirmwareCommands` with the selected sourc
 - Compiled the actual app metadata source with installed Swift 6.4.1 on x86-64 CachyOS.
 - 19 checks passed: XML/binary property lists, exact build, product preservation, board case normalization, model deduplication, multiple distinct models, mismatched board, unknown profiles, required fields, empty fields, and malformed plist data.
 - Read the existing local `iPad16,1,iPad16,2_27.0_24A5355q_Restore.ipsw` without extracting firmware. Result: version `27.0`, build `24A5355q`, products `iPad16,1` and `iPad16,2`, boards `j410ap` and `j411ap`.
-- The changed SwiftUI/installer files pass Swift frontend syntax parsing. This is **not Apple SDK typechecking**.
+- All iOS Swift files pass Swift frontend syntax parsing. This is **not Apple SDK typechecking**.
+- File pickers use `public.item` with explicit extension validation, so `.ipsw` and `.mobiledevicepairing` files from Files providers are selectable.
+- The JIT walkthrough names the built-in helper's availability reason (iOS 26+ helper, iOS 27+ on-device pairing) instead of leaving rows unexplained.
 - The sparse packer built from unmodified upstream C on Linux with `_GNU_SOURCE` and 64-bit file offsets. No guest-image round trip or imported guest boot was performed.
 
 ## Current external guest

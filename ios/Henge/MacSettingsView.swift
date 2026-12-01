@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One Mac: what it has, and what can be done with it.
+/// One virtual iPhone or iPad: what it has, and what can be done with it.
 struct MacSettingsView: View {
     @ObservedObject private var machines = Machines.shared
     @Environment(\.dismiss) private var dismiss
@@ -124,7 +124,7 @@ struct MacSettingsView: View {
             .padding(.bottom, 24)
             .deskColumn()
         }
-        .background(Desk.page)
+        .background { Desk.backdrop }
         .navigationTitle(mac.name)
         .navigationBarTitleDisplayMode(.inline)
         .onDisappear(perform: save)
@@ -148,7 +148,7 @@ struct MacSettingsView: View {
         VStack(spacing: 0) {
             if let name = machines.exporting {
                 VStack(alignment: .leading, spacing: 9) {
-                    Text("Exporting \(name)… keep Monolith open").font(.system(size: 15))
+                    Text("Exporting \(name)… keep PocketVPhone open").font(.system(size: 15))
                     DeskBar(fraction: machines.exported)
                 }
                 .padding(17)
@@ -158,9 +158,9 @@ struct MacSettingsView: View {
             if let folder = machines.lastExport {
                 divider
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Saved in Files, under Monolith, Exports, \(folder.lastPathComponent). Deleting Monolith deletes it too, so move it somewhere else first.")
+                    Text("Saved in Files, under PocketVPhone, Exports, \(folder.lastPathComponent). Deleting PocketVPhone deletes it too, so move it somewhere else first.")
                         .font(.system(size: 13)).foregroundStyle(Desk.dim)
-                    Button("Move Out of Monolith…") { movingExport = true }
+                    Button("Move Out of PocketVPhone…") { movingExport = true }
                         .font(.system(size: 15, weight: .semibold)).foregroundStyle(Desk.accentLight)
                 }
                 .padding(17)

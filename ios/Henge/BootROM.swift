@@ -19,8 +19,8 @@ enum BootROM {
         case download(String), damaged
         var errorDescription: String? {
             switch self {
-            case .download(let why): return "Monolith couldn't get the device's boot ROM from Apple (\(why)). Check the connection and try again."
-            case .damaged: return "The device's boot ROM from Apple wasn't what Monolith expected, so it wasn't used. Check the connection and try again, or look for an update to Monolith."
+            case .download(let why): return "PocketVPhone couldn't get the device's boot ROM from Apple (\(why)). Check the connection and try again."
+            case .damaged: return "The device's boot ROM from Apple wasn't what PocketVPhone expected, so it wasn't used. Check the connection and try again, or look for an update to PocketVPhone."
             }
         }
     }

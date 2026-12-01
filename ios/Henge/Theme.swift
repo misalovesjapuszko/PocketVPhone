@@ -1,23 +1,40 @@
 import SwiftUI
 import UIKit
 
-/// The Desk: a quiet page, cards on it with a hairline edge, and one blue for what you press.
-/// A Mac's screen is the only colourful thing here. Dark, or light (Settings › Appearance);
-/// a running Mac's session is always dark.
+/// The PocketVPhone desk: a deep night page, cards that float on it, and a violet-to-blue
+/// "signal" accent for the one action a screen is for. Dark, or light (Settings › Appearance);
+/// a running guest's session is always dark.
 enum Desk {
-    static let page = tone(light: (242, 243, 247), dark: (11, 12, 16))
-    static let card = tone(light: (255, 255, 255), dark: (22, 24, 31))
-    static let raised = tone(light: (228, 230, 236), dark: (35, 38, 47))
-    static let text = tone(light: (17, 19, 24), dark: (242, 243, 247))
-    static let dim = tone(light: (92, 97, 112), dark: (144, 149, 164))
-    static let faint = tone(light: (138, 143, 157), dark: (106, 111, 126))
-    static let accent = Color(red: 46 / 255, green: 107 / 255, blue: 1)
-    /// Blue for tints and text: lighter on the dark page, deeper on the light one.
-    static let accentLight = tone(light: (31, 91, 235), dark: (91, 141, 255))
-    static let good = tone(light: (20, 145, 90), dark: (57, 217, 138))
-    static let warn = tone(light: (184, 119, 0), dark: (255, 188, 46))
-    static let bad = tone(light: (210, 56, 43), dark: (255, 122, 112))
-    static let hairline = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.1) : UIColor(white: 0, alpha: 0.1) })
+    static let page = tone(light: (245, 247, 253), dark: (8, 10, 20))
+    static let card = tone(light: (255, 255, 255), dark: (17, 21, 36))
+    static let raised = tone(light: (231, 235, 247), dark: (28, 33, 54))
+    static let text = tone(light: (12, 15, 28), dark: (240, 243, 255))
+    static let dim = tone(light: (84, 91, 116), dark: (154, 161, 188))
+    static let faint = tone(light: (136, 142, 165), dark: (103, 110, 137))
+    /// Iris: the colour of what you press.
+    static let accent = Color(red: 91 / 255, green: 108 / 255, blue: 255 / 255)
+    /// The accent for tints and text: deeper on the light page, brighter on the dark one.
+    static let accentLight = tone(light: (46, 79, 224), dark: (127, 168, 255))
+    /// Signal: the cool highlight used for live state and the icon's play mark.
+    static let signal = tone(light: (8, 148, 138), dark: (67, 229, 208))
+    static let good = tone(light: (14, 148, 118), dark: (67, 229, 208))
+    static let warn = tone(light: (178, 112, 0), dark: (255, 193, 84))
+    static let bad = tone(light: (208, 52, 74), dark: (255, 118, 132))
+    static let hairline = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.11) : UIColor(white: 0, alpha: 0.08) })
+
+    /// The accent as a sweep, for the one big button and progress.
+    static var accentGradient: LinearGradient {
+        LinearGradient(colors: [Color(red: 106 / 255, green: 92 / 255, blue: 255 / 255),
+                                Color(red: 61 / 255, green: 123 / 255, blue: 255 / 255)],
+                       startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+
+    /// The page itself: a barely-there vertical wash instead of a flat fill.
+    static var backdrop: LinearGradient {
+        LinearGradient(colors: [tone(light: (248, 250, 255), dark: (11, 14, 30)),
+                                tone(light: (238, 242, 252), dark: (5, 7, 14))],
+                       startPoint: .top, endPoint: .bottom)
+    }
 
     private static func tone(light: (Int, Int, Int), dark: (Int, Int, Int)) -> Color {
         func ui(_ c: (Int, Int, Int)) -> UIColor {
@@ -92,7 +109,7 @@ extension View {
     }
 
     /// A card on the page.
-    func deskCard(radius: CGFloat = 22) -> some View {
+    func deskCard(radius: CGFloat = 20) -> some View {
         background(Desk.card, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).stroke(Desk.hairline, lineWidth: 0.5))
     }
@@ -107,8 +124,17 @@ struct DeskButtonStyle: ButtonStyle {
             .foregroundStyle(enabled ? Color.white : Desk.dim)
             .frame(maxWidth: .infinity)
             .frame(height: 58)
-            .background(enabled ? Desk.accent : Desk.raised, in: Capsule())
-            .opacity(configuration.isPressed ? 0.85 : 1)
+            .background {
+                if enabled {
+                    Desk.accentGradient
+                } else {
+                    Desk.raised
+                }
+            }
+            .clipShape(Capsule())
+            .overlay(Capsule().stroke(Color.white.opacity(enabled ? 0.16 : 0), lineWidth: 0.75))
+            .shadow(color: enabled ? Desk.accent.opacity(0.38) : Color.clear, radius: 18, y: 9)
+            .opacity(configuration.isPressed ? 0.88 : 1)
             .scaleEffect(configuration.isPressed ? 0.985 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
@@ -137,14 +163,14 @@ struct DeskBar: View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
                 Capsule().fill(Desk.raised)
-                Capsule().fill(Desk.accent).frame(width: max(height, geo.size.width * min(max(fraction, 0), 1)))
+                Capsule().fill(Desk.accentGradient).frame(width: max(height, geo.size.width * min(max(fraction, 0), 1)))
             }
         }
         .frame(height: height)
     }
 }
 
-/// The picture of a Mac as it was last seen, kept beside its disk.
+/// The picture of a guest as it was last seen, kept beside its disk.
 enum MacPreview {
     static func file(for mac: VirtualMac) -> URL { mac.directory.appendingPathComponent("preview.jpg") }
 
@@ -187,11 +213,11 @@ enum ByteText {
     }
 }
 
-/// The names the JIT setup screens (from Husk) use, in Monolith's colours.
+/// The names the JIT setup screens (from Husk) use, in PocketVPhone's colours.
 enum Theme {
     static let accent = Desk.accent
     static let accentSoft = Desk.accent.opacity(0.18)
-    static let backdrop = Desk.page
+    static let backdrop = Desk.backdrop
     static let text = Desk.text
     static let textDim = Desk.dim
 }
@@ -214,7 +240,16 @@ struct PrimaryButtonStyle: ButtonStyle {
             .foregroundStyle(enabled ? Color.white : Desk.dim)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 15)
-            .background(enabled ? Desk.accent : Desk.raised, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+            .background {
+                if enabled {
+                    Desk.accentGradient
+                } else {
+                    Desk.raised
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous)
+                .stroke(Color.white.opacity(enabled ? 0.14 : 0), lineWidth: 0.75))
             .opacity(configuration.isPressed ? 0.85 : 1)
             .scaleEffect(configuration.isPressed ? 0.985 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)

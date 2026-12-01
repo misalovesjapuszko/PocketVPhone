@@ -36,22 +36,22 @@ struct HengeApp: App {
 }
 
 struct RootView: View {
-    enum Tab: Hashable { case macs, install, settings }
+    enum Tab: Hashable { case devices, install, settings }
 
     @ObservedObject private var machines = Machines.shared
     @ObservedObject private var deviceInstaller = DeviceInstaller.shared
     @ObservedObject private var jit = JITCoordinator.shared
     @Environment(\.scenePhase) private var scenePhase
     @State private var running: VirtualMac?
-    @State private var tab = Machines.shared.all.isEmpty ? Tab.install : Tab.macs
+    @State private var tab = Machines.shared.all.isEmpty ? Tab.install : Tab.devices
     @AppStorage(DeskAppearance.key) private var appearance = DeskAppearance.system
 
     var body: some View {
         ZStack {
             TabView(selection: $tab) {
                 HomeView(running: $running, tab: $tab)
-                    .tabItem { Label("Devices", systemImage: "macwindow") }
-                    .tag(Tab.macs)
+                    .tabItem { Label("Devices", systemImage: "square.stack.3d.up") }
+                    .tag(Tab.devices)
                 InstallView()
                     .tabItem { Label("Install", systemImage: "arrow.down.circle") }
                     .tag(Tab.install)
@@ -93,7 +93,7 @@ struct RootView: View {
         .onChange(of: jit.attachGeneration) { _ in JITBootstrap.prewarm() } // the built-in helper attached
         .onChange(of: deviceInstaller.launchWhenReady?.id) { _ in
             guard let device = deviceInstaller.launchWhenReady else { return }
-            tab = .macs
+            tab = .devices
             running = device
             deviceInstaller.launchWhenReady = nil
         }
